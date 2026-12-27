@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Native, zero-copy context-aware prefix and exact lookup on Darts-compatible arrays.
+- Optional `DoubleArrayBuilder::build_dawg` for equivalent suffix-state sharing in the existing Darts-compatible format.
 - Regression tests for context-only matches and malformed node transitions.
 
 ### Changed

@@ -5,7 +5,8 @@
 
 Yada Evo is an independently maintained fork of [Yada](https://github.com/takuyaa/yada),
 a compact double-array trie library. It extends the original implementation
-with context-aware native lookup for input method language models.
+with context-aware native lookup for input method language models and an optional
+DAWG suffix-sharing builder.
 
 The context/continuation traversal, single-pass node access, and lazy bounds
 checking optimizations are adapted from
@@ -20,6 +21,8 @@ the upstream Yada or official Rime projects.
 - Build static double-array tries
   - Yada adopts the compact binary representation of double-array nodes like
     [Darts-clone](https://github.com/s-yata/darts-clone).
+  - Optional DAWG compression shares equivalent suffix states with identical
+    terminal values and outgoing transitions, without changing the index format.
 - Common prefix search
   - The method returns an `Iterator` that is an effective way to find multiple
     values without heap allocation.
@@ -65,6 +68,18 @@ let keyset = &[
 // build a double-array trie binary
 let da_bytes = DoubleArrayBuilder::build(keyset)?;
 ```
+
+For suffix-sharing compression, use the optional DAWG builder instead:
+
+```rust
+let da_bytes = DoubleArrayBuilder::build_dawg(keyset)?;
+```
+
+Both builders accept the same sorted key-value pairs and produce the same
+Darts-compatible binary format. The DAWG builder merges only suffix states
+with equivalent terminal values and labeled transitions; it is most effective
+when widely repeated suffixes have matching weights. Existing readers do not
+need any changes. The original builder remains available.
 
 ### Search entries by keys
 
@@ -115,8 +130,8 @@ fn lookup(units: &[u32]) {
 
 The native lookup API checks accessed node bounds and leaf types. It does not
 implement the EVO Octagram model container, section selection or scoring policy.
-The original Yada builder is retained; it does not provide the Darts-clone
-DAWG suffix-sharing optimization used by the EVO Octagram model builder.
+The optional DAWG construction path follows the suffix-sharing design of
+Darts-clone. EVO-specific model serialization and scoring remain outside Yada.
 
 ## Limitations
 

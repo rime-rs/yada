@@ -1,3 +1,5 @@
+mod dawg;
+
 use crate::errors::{Result, YadaError};
 use crate::unit::{Unit, UnitID};
 use std::cmp::Ordering;
@@ -55,7 +57,7 @@ impl DoubleArrayBuilder {
         builder.reserve(0); // reserve root node
         builder.build_recursive(keyset, 0, 0, keyset.len(), 0)?;
 
-        let mut da_bytes = Vec::with_capacity(builder.blocks.len() * BLOCK_SIZE);
+        let mut da_bytes = Vec::with_capacity(builder.blocks.len() * BLOCK_SIZE * 4);
         for block in &builder.blocks {
             for unit in block.units.iter() {
                 let bytes = unit.as_u32().to_le_bytes();
