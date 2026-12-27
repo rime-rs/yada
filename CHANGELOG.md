@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Compact state and transition arenas, bitmap-based offset allocation and direct suffix finalization for faster DAWG construction.
 - SwissTable-based safe state interning and adaptive capacity estimation reduce weighted-model construction time.
 - Regression tests for context-only matches and malformed node transitions.
+- Release acceptance: 3.59 million keys across eight fixtures, including the full IPADIC, UniDic and KoDic dictionaries, with bidirectional Darts compatibility. See [benchmark results](https://github.com/rime-rs/yada/blob/master/bench/DAWG.md).
 
 ### Changed
 - Publish this independent fork under the package name `yada-evo`, retaining the `yada` library name.

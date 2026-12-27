@@ -207,3 +207,45 @@ fast path and output-buffer reservation were tested but not retained because
 they did not consistently improve the realistic workloads. All four images
 and the 1.2-million-key stress image are byte-identical to the prior builder;
 full cross-reader verification passed.
+
+## 0.8.0 release acceptance
+
+Clean stable debug/release and Rust 1.85 test runs (27 tests each), Clippy
+for all targets, rustfmt, rustdoc and Cargo package verification passed.
+All 39 Criterion benchmark entries in the original suite completed their
+test-mode run. For the release gate, the three complete repository
+dictionaries were added to the synthetic, Wanxiang, and stress datasets:
+
+```sh
+python bench/tools/release_fixtures.py target/dawg-bench bench/data/ipadic-2.7.0.tsv bench/data/unidic-2.1.2.tsv bench/data/kodic-2.1.1.tsv
+cargo build --release -p yada-bench --examples
+# Generate both indices with dawg_compare and darts_compare, then:
+target/release/examples/release_verify target/dawg-bench/full-ipadic-2.7.0.bin yada.da darts.da
+```
+
+Each of the 3,594,888 keys was verified against both indices, including exact
+lookup, all expected common prefixes and a nonempty context where possible.
+All eight outputs have the same size as their Darts-clone counterparts.
+The five prior fixture images (four original workloads plus the large
+stress case) are byte-identical to earlier Yada outputs. Same pinned logical
+CPU, packed input layout, identical index for queries, randomized interleaved
+three process rounds; each process measures three builds and nine alternating
+query passes. Median-of-medians:
+
+| Dataset | Keys | Index bytes | Yada build (ms) | Darts build (ms) | Native Rust (ns) | C++ checked (ns) | Darts unchecked (ns) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Synthetic constant | 262144 | 1024 | 10.872 | 18.842 | 206.132 | 200.802 | 188.283 |
+| Synthetic weighted | 262144 | 2237440 | 82.195 | 102.431 | 285.942 | 287.366 | 275.206 |
+| Wanxiang constant | 100000 | 1047552 | 39.920 | 42.291 | 70.399 | 70.513 | 61.899 |
+| Wanxiang weighted | 100000 | 1693696 | 49.761 | 57.620 | 78.692 | 79.631 | 70.159 |
+| IPADIC full | 325871 | 5425152 | 152.520 | 210.508 | 289.849 | 321.899 | 302.577 |
+| UniDic full | 570145 | 8425472 | 216.101 | 350.152 | 403.516 | 425.330 | 395.134 |
+| KoDic full | 774584 | 14389248 | 461.370 | 710.447 | 434.719 | 458.951 | 425.599 |
+| Large weighted stress | 1200000 | 10240000 | 912.870 | 1077.720 | 464.813 | 466.031 | 455.726 |
+
+The release builder outperformed Darts-clone on every tested input, with
+13.6% lower construction time on weighted Wanxiang and 27.5--38.3% lower
+construction time on the three complete repository dictionaries. Native
+checked lookup is comparable to checked C++ on the smaller cases and
+stress set, and faster on all three complete dictionaries. These are
+single-machine microbenchmarks, not a universal or end-to-end guarantee.
