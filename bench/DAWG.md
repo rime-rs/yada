@@ -63,3 +63,35 @@ but does not yet match Darts-clone construction speed. Compression depends on
 equivalent terminal values and transitions, not suffix text alone.
 The native lookup results depend on key distribution and should not be taken
 as evidence of an end-to-end speedup for all Octagram workloads.
+
+## Optimized implementation
+
+Follow-up work replaced per-state allocations with contiguous state and edge
+arenas, indexed the interning table by IDs with 32-bit fingerprints (complete
+state comparison still resolves collisions), and separated output units from
+compact block-allocation masks. The builder uses seeded foldhash 0.2 for
+temporary, non-cryptographic state fingerprints. The hash is never serialized.
+The public API, reader implementation, validation, and binary format are
+unchanged.
+
+Five additional randomized interleaved runs on the same laptop, same logical
+CPU and inputs, comparing the earlier DAWG builder (commit `3ab344f`), this
+version, and Darts-clone:
+
+| Dataset | Previous DAWG build (ms) | Optimized DAWG build (ms) | Darts-clone build (ms) | New vs previous |
+|---|---:|---:|---:|---:|
+| Synthetic constant | 26.509 | 14.234 | 21.275 | -46.3% |
+| Synthetic weighted | 163.205 | 95.505 | 105.907 | -41.5% |
+| Wanxiang constant | 86.757 | 44.824 | 43.268 | -48.3% |
+| Wanxiang weighted | 131.171 | 62.464 | 58.524 | -52.4% |
+
+All four index images are byte-identical to the previous DAWG builder, and
+cross-reading with Darts-clone still verifies all keys. The 1.2 million key
+stress case also remains 10,240,000 bytes and verifies in both directions.
+Query code is unchanged (the earlier checked-vs-unchecked comparison remains
+relevant); native medians in these runs were 204.1, 271.1, 65.7 and 73.6 ns
+respectively (previous builder: 197.1, 267.2, 66.5 and 71.2 ns).
+Darts-clone unchecked lookup measured 257.6, 304.9, 45.2 and 48.7 ns. Query
+timing varies with system load; no universal query-speed parity is claimed.
+The construction gap on the two Wanxiang samples fell to approximately 4%
+and 7%; synthetic construction was faster than Darts-clone.
