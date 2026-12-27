@@ -4,7 +4,6 @@ version = "0.8.0"
 authors = ["Takuya Asano <takuya.a@gmail.com>"]
 description = "Compact double-array tries with context-aware, zero-copy native lookup."
 documentation = "https://docs.rs/yada-evo"
-homepage = "https://github.com/rime-rs/yada"
 repository = "https://github.com/rime-rs/yada"
 readme = "README.md"
 keywords = ["double-array", "trie", "search"]
