@@ -1,5 +1,6 @@
 pub mod builder;
 pub mod errors;
+pub mod native;
 pub mod unit;
 
 use crate::builder::BLOCK_SIZE;
@@ -99,8 +100,9 @@ where
         let mut unit = self.get_unit(node_pos)?;
 
         for &c in key.iter().take(key.len()) {
-            assert!(!unit.is_leaf());
-            assert_ne!(c, 0); // assumes characters don't have NULL ('\0')
+            if unit.is_leaf() || c == 0 {
+                return None;
+            }
 
             // try to traverse node
             node_pos = (unit.offset() ^ node_pos as u32 ^ c as u32) as UnitID;
@@ -118,8 +120,9 @@ where
         // traverse node by NULL ('\0')
         let node_pos = (unit.offset() ^ node_pos as u32) as UnitID;
         unit = self.get_unit(node_pos)?;
-        assert!(unit.is_leaf());
-        assert!(unit.value() < (1 << 31));
+        if !unit.is_leaf() {
+            return None;
+        }
 
         Some(unit.value())
     }
@@ -150,12 +153,10 @@ where
 
     #[inline(always)]
     fn get_unit(&self, index: usize) -> Option<Unit> {
-        let b = unsafe {
-            // This unsafe method call does not lead unexpected transitions
-            // when a double array was built properly.
-            self.0
-                .get_unchecked(index * UNIT_SIZE..(index + 1) * UNIT_SIZE)
-        };
+        // Experimental lazy validation: each access is bounds-checked; caller
+        // may use a read-only mmap without touching every page at startup.
+        let start = index.checked_mul(UNIT_SIZE)?;
+        let b = self.0.get(start..start.checked_add(UNIT_SIZE)?)?;
         match b.try_into() {
             Ok(bytes) => Some(Unit::from_u32(u32::from_le_bytes(bytes))),
             Err(_) => None,
@@ -186,6 +187,9 @@ where
             let unit = self.double_array.get_unit(self.unit_id)?;
 
             let c = *self.key.get(self.key_pos)?;
+            if unit.is_leaf() || c == 0 {
+                return None;
+            }
             self.key_pos += 1;
 
             self.unit_id = (unit.offset() ^ self.unit_id as u32 ^ c as u32) as UnitID;
@@ -196,6 +200,9 @@ where
             if unit.has_leaf() {
                 let leaf_pos = unit.offset() ^ self.unit_id as u32;
                 let leaf_unit = self.double_array.get_unit(leaf_pos as UnitID)?;
+                if !leaf_unit.is_leaf() {
+                    return None;
+                }
                 return Some((leaf_unit.value(), self.key_pos));
             }
         }
