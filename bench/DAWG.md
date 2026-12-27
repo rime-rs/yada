@@ -95,3 +95,63 @@ Darts-clone unchecked lookup measured 257.6, 304.9, 45.2 and 48.7 ns. Query
 timing varies with system load; no universal query-speed parity is claimed.
 The construction gap on the two Wanxiang samples fell to approximately 4%
 and 7%; synthetic construction was faster than Darts-clone.
+
+## Matched-layout exact-query comparison
+
+The previous Rust fixture allocated every key separately, whereas the C++
+fixture used std::string (which can store short strings inline). To isolate
+lookup cost, both implementations now read the identical binary fixture into
+one contiguous byte buffer and use length-bearing borrowed key records. Use
+the same Darts-built index in both programs. The additional C++ reference
+checks root/child/leaf bounds, labels, NUL bytes and terminal types; the Rust
+native reader retains all those checks. Nine alternating query passes per
+process; five randomized, interleaved processes per case.
+
+```sh
+cargo build --release -p yada-bench --example packed_query
+clang++ -std=c++17 -O3 -I path/to/darts/include bench/tools/packed_query.cc -o target/dawg-bench/packed_query_cpp
+target/release/examples/packed_query target/dawg-bench/wanxiang-weighted.bin darts.da
+target/dawg-bench/packed_query_cpp target/dawg-bench/wanxiang-weighted.bin darts.da
+```
+
+| Dataset | Native Rust (ns) | C++ checked (ns) | Darts-clone unchecked (ns) |
+|---|---:|---:|---:|
+| Synthetic constant | 197.664 | 202.833 | 192.511 |
+| Synthetic weighted | 290.594 | 280.746 | 272.023 |
+| Wanxiang constant | 70.266 | 70.723 | 62.921 |
+| Wanxiang weighted | 76.779 | 76.817 | 65.560 |
+
+The original native Rust traversal matches equivalently checked C++ on the
+two real datasets. C++ unchecked still has a measurable advantage. This
+comparison controls key layout, but instruction scheduling, compiler codegen,
+and the precise check implementation still vary; it does not isolate the
+cost of each individual check. Hoisting the NUL scan outside the native loop
+did not improve both real datasets, so that change was discarded.
+
+The generic byte-slice reader now uses the standard library's fixed-width
+chunk iterator for checked access, eliminating explicitly repeated integer
+overflow/range arithmetic without introducing unchecked loads. In three
+additional interleaved runs, its medians were 213.7, 296.6, 81.4 and 86.8 ns,
+versus 222.9, 305.3, 79.9 and 90.4 ns before the change. The small difference
+on the constant Wanxiang set is within observed run-to-run variation; the
+native lookup code was not changed.
+
+## Direct suffix finalization
+
+With sorted keys, the current/next key common-prefix calculation also verifies
+ordering; only shared prefixes remain on the active stack. Terminal and
+non-branching suffix states are closed bottom-up directly rather than pushed
+and immediately popped. The existing per-entry validation remains in place.
+Five more interleaved construction runs (same environment and key fixtures):
+
+| Dataset | Previous optimized build (ms) | Direct suffix build (ms) | Darts-clone build (ms) |
+|---|---:|---:|---:|
+| Synthetic constant | 14.136 | 11.277 | 21.191 |
+| Synthetic weighted | 95.508 | 93.690 | 107.160 |
+| Wanxiang constant | 45.272 | 43.382 | 43.327 |
+| Wanxiang weighted | 64.374 | 63.575 | 58.605 |
+
+Outputs are byte-identical to the previous builder on all four workloads
+and on the 1.2 million key stress fixture. Both readers verify all keys in
+both directions. Weighted Wanxiang construction remains about 8.5% slower
+than Darts-clone in this run; constant Wanxiang has reached parity.

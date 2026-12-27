@@ -123,7 +123,7 @@ impl DoubleArrayBuilder {
         block.reserve((unit_id % BLOCK_SIZE) as u8);
     }
 
-    fn validate_keyset<T>(keyset: &[(T, u32)]) -> Result<()>
+    fn validate_entries<T>(keyset: &[(T, u32)]) -> Result<()>
     where
         T: AsRef<[u8]>,
     {
@@ -144,6 +144,14 @@ impl DoubleArrayBuilder {
             }
         }
 
+        Ok(())
+    }
+
+    fn validate_keyset<T>(keyset: &[(T, u32)]) -> Result<()>
+    where
+        T: AsRef<[u8]>,
+    {
+        Self::validate_entries(keyset)?;
         for pair in keyset.windows(2) {
             match pair[0].0.as_ref().cmp(pair[1].0.as_ref()) {
                 Ordering::Less => {}

@@ -158,22 +158,48 @@ fn minimize<T: AsRef<[u8]>>(keys: &[(T, u32)]) -> Result<(Graph, StateId)> {
         start: 0,
     }];
     let mut active_edges = Vec::new();
-    let mut previous: &[u8] = &[];
-    for (key, value) in keys {
+    for (i, (key, value)) in keys.iter().enumerate() {
         let key = key.as_ref();
-        let common = previous.iter().zip(key).take_while(|(a, b)| a == b).count();
-        close_to(&mut registry, &mut stack, &mut active_edges, common)?;
-        for &label in &key[common..] {
+        let next_common = if let Some((next, _)) = keys.get(i + 1) {
+            let next = next.as_ref();
+            let common = key.iter().zip(next).take_while(|(a, b)| a == b).count();
+            if common == next.len() {
+                return Err(if common == key.len() {
+                    YadaError::DuplicateKey
+                } else {
+                    YadaError::UnsortedKeyset
+                });
+            }
+            if common < key.len() && key[common] > next[common] {
+                return Err(YadaError::UnsortedKeyset);
+            }
+            common
+        } else {
+            0
+        };
+        // Keep only prefixes which are shared with the previous or next key
+        // on the active stack. Finalize a non-branching suffix directly,
+        // working backwards, instead of pushing then popping each byte.
+        let open = stack.len() - 1;
+        let split = open.max(next_common);
+        for &label in &key[open..split] {
             stack.push(Frame {
                 incoming: label,
                 terminal: NO_VALUE,
                 start: active_edges.len(),
             });
         }
-        stack.last_mut().expect("root or terminal").terminal = *value;
-        previous = key;
+        if split == key.len() {
+            stack.last_mut().expect("root or terminal").terminal = *value;
+        } else {
+            let mut child = registry.intern(*value, &[])?;
+            for &label in key[split + 1..].iter().rev() {
+                child = registry.intern(NO_VALUE, &[encode_edge(label, child)])?;
+            }
+            active_edges.push(encode_edge(key[split], child));
+        }
+        close_to(&mut registry, &mut stack, &mut active_edges, next_common)?;
     }
-    close_to(&mut registry, &mut stack, &mut active_edges, 0)?;
     let root = registry.intern(NO_VALUE, &active_edges)?;
     Ok((registry.graph, root))
 }
@@ -328,7 +354,7 @@ impl DoubleArrayBuilder {
     ///
     /// Returns the same key validation and index capacity errors as [Self::build].
     pub fn build_dawg<T: AsRef<[u8]>>(keyset: &[(T, u32)]) -> Result<Vec<u8>> {
-        Self::validate_keyset(keyset)?;
+        Self::validate_entries(keyset)?;
         let (graph, root) = minimize(keyset)?;
         let mut builder = Packer::new();
 

@@ -99,7 +99,7 @@ where
         let mut node_pos = 0 as UnitID;
         let mut unit = self.get_unit(node_pos)?;
 
-        for &c in key.iter().take(key.len()) {
+        for &c in key {
             if unit.is_leaf() || c == 0 {
                 return None;
             }
@@ -155,12 +155,9 @@ where
     fn get_unit(&self, index: usize) -> Option<Unit> {
         // Experimental lazy validation: each access is bounds-checked; caller
         // may use a read-only mmap without touching every page at startup.
-        let start = index.checked_mul(UNIT_SIZE)?;
-        let b = self.0.get(start..start.checked_add(UNIT_SIZE)?)?;
-        match b.try_into() {
-            Ok(bytes) => Some(Unit::from_u32(u32::from_le_bytes(bytes))),
-            Err(_) => None,
-        }
+        let bytes = self.0.chunks_exact(UNIT_SIZE).nth(index)?;
+        let bytes = <[u8; UNIT_SIZE]>::try_from(bytes).ok()?;
+        Some(Unit::from_u32(u32::from_le_bytes(bytes)))
     }
 }
 

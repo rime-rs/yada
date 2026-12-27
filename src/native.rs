@@ -141,6 +141,29 @@ mod tests {
         }
     }
     #[test]
+    fn nul_rejection_preserves_prefixes() {
+        let keys = [(b"a".as_slice(), 1), (b"ab".as_slice(), 2)];
+        let bytes = DoubleArrayBuilder::build(&keys).unwrap();
+        let units = bytes
+            .chunks_exact(4)
+            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .collect::<Vec<_>>();
+        let native = NativeDoubleArray::new(&units);
+        let generic = DoubleArray::new(bytes.as_slice()).unwrap();
+        for key in [b"a\0b".as_slice(), b"\0a", b"ab\0", b""] {
+            assert_eq!(native.exact_match_after(b"", key), None);
+            assert_eq!(generic.exact_match_search(key), None);
+        }
+        assert_eq!(native.exact_match_after(b"a\0", b"b"), None);
+        let mut result = Vec::new();
+        assert_eq!(
+            native.visit_prefixes_after(b"", b"ab\0", 10, |len, value| result.push((len, value))),
+            Some(2)
+        );
+        assert_eq!(result, vec![(1, 1), (2, 2)]);
+    }
+
+    #[test]
     fn invalid_nodes_do_not_escape_view() {
         let mut units = [0u32; 256];
         units[0] = 512u32 << 10;

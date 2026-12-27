@@ -11,12 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Native, zero-copy context-aware prefix and exact lookup on Darts-compatible arrays.
 - Optional `DoubleArrayBuilder::build_dawg` for equivalent suffix-state sharing in the existing Darts-compatible format.
-- Compact state and transition arenas, fingerprint-filtered interning, and bitmap-based offset allocation for faster DAWG construction.
+- Compact state and transition arenas, fingerprint-filtered interning, bitmap-based offset allocation and direct suffix finalization for faster DAWG construction.
 - Regression tests for context-only matches and malformed node transitions.
 
 ### Changed
 - Publish this independent fork under the package name `yada-evo`, retaining the `yada` library name.
-- Bounds-check generic trie accesses and validate terminal nodes during lookup.
+- Bounds-check generic trie accesses and validate terminal nodes during lookup; use fixed-width checked chunks to avoid repeated arithmetic.
 - Migrate the workspace to Rust edition 2024 with minimum supported Rust 1.85.
 
 ## [0.7.0] - 2026-06-06
