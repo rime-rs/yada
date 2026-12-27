@@ -98,8 +98,8 @@ impl<'a> NativeDoubleArray<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::builder::DoubleArrayBuilder;
     use crate::DoubleArray;
+    use crate::builder::DoubleArrayBuilder;
 
     #[test]
     fn context_is_not_a_result() {

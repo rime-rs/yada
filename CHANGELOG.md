@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Publish this independent fork under the package name `yada-evo`, retaining the `yada` library name.
 - Bounds-check generic trie accesses and validate terminal nodes during lookup.
-- Update minimum Rust version to 1.65 for the new native lookup API.
+- Migrate the workspace to Rust edition 2024 with minimum supported Rust 1.85.
 
 ## [0.7.0] - 2026-06-06
 ### Added

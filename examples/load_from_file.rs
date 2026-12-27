@@ -2,8 +2,8 @@ extern crate yada;
 
 use std::fs::File;
 use std::io::{Read, Write};
-use yada::builder::DoubleArrayBuilder;
 use yada::DoubleArray;
+use yada::builder::DoubleArrayBuilder;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // filename to save and load

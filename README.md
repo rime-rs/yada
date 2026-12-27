@@ -36,7 +36,7 @@ the upstream Yada or official Rime projects.
 
 ## Requirements
 
-- Rust version >= 1.65.0
+- Rust version >= 1.85.0
 
 ## Usage
 

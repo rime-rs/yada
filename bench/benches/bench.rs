@@ -1,5 +1,5 @@
 use criterion::measurement::WallTime;
-use criterion::{criterion_group, criterion_main, BenchmarkGroup, Criterion, SamplingMode};
+use criterion::{BenchmarkGroup, Criterion, SamplingMode, criterion_group, criterion_main};
 use fnv::FnvHashMap;
 use rand::seq::SliceRandom;
 use rand::thread_rng;
@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::time::Duration;
-use yada::builder::DoubleArrayBuilder;
 use yada::DoubleArray;
+use yada::builder::DoubleArrayBuilder;
 
 const BUILD_SAMPLE_SIZE: usize = 10;
 const BUILD_WARM_UP_TIME: Duration = Duration::from_secs(10);

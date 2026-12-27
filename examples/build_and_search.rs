@@ -1,7 +1,7 @@
 extern crate yada;
 
-use yada::builder::DoubleArrayBuilder;
 use yada::DoubleArray;
+use yada::builder::DoubleArrayBuilder;
 
 fn main() {
     // make a keyset which have key-value pairs

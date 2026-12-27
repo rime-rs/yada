@@ -5,7 +5,7 @@ pub mod unit;
 
 use crate::builder::BLOCK_SIZE;
 use crate::errors::{Result, YadaError};
-use crate::unit::{Unit, UnitID, UNIT_SIZE};
+use crate::unit::{UNIT_SIZE, Unit, UnitID};
 use std::convert::TryInto;
 use std::ops::Deref;
 
@@ -212,10 +212,10 @@ where
 
 #[cfg(test)]
 mod tests {
-    use crate::builder::{DoubleArrayBuilder, BLOCK_SIZE};
-    use crate::errors::YadaError;
-    use crate::unit::{Unit, UNIT_SIZE};
     use crate::DoubleArray;
+    use crate::builder::{BLOCK_SIZE, DoubleArrayBuilder};
+    use crate::errors::YadaError;
+    use crate::unit::{UNIT_SIZE, Unit};
 
     #[test]
     fn test_build_search() {

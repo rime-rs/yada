@@ -4,7 +4,7 @@ use std::{
     io::{self, Read, Write},
     time::Instant,
 };
-use yada::{builder::DoubleArrayBuilder, DoubleArray};
+use yada::{DoubleArray, builder::DoubleArrayBuilder};
 fn u32read(r: &mut impl Read) -> io::Result<u32> {
     let mut b = [0u8; 4];
     r.read_exact(&mut b)?;
@@ -75,11 +75,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         check
     );
     let units = bytes
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .copied()
-        .map(u32::from_le_bytes)
+        .chunks_exact(4)
+        .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
         .collect::<Vec<_>>();
     let native = yada::native::NativeDoubleArray::new(&units);
     let mut native_ns = Vec::new();

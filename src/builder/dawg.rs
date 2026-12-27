@@ -5,7 +5,7 @@
 //! the value leaf, while every incoming edge retains its own label.
 //! This follows the Darts-clone DAWG compression design, using the existing
 //! Yada Unit representation and a compact bitmap offset allocator.
-use super::{DoubleArrayBuilder, UnitID, BLOCK_SIZE, MAX_NUM_UNITS, NUM_TARGET_BLOCKS};
+use super::{BLOCK_SIZE, DoubleArrayBuilder, MAX_NUM_UNITS, NUM_TARGET_BLOCKS, UnitID};
 use crate::errors::{Result, YadaError};
 use crate::unit::Unit;
 use foldhash::fast::RandomState;
@@ -401,7 +401,7 @@ impl DoubleArrayBuilder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{native::NativeDoubleArray, DoubleArray};
+    use crate::{DoubleArray, native::NativeDoubleArray};
     #[test]
     fn hash_collision_does_not_merge_distinct_states() {
         let mut registry = Registry::new();
