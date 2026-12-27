@@ -9,6 +9,7 @@ use super::{BLOCK_SIZE, DoubleArrayBuilder, MAX_NUM_UNITS, NUM_TARGET_BLOCKS, Un
 use crate::errors::{Result, YadaError};
 use crate::unit::Unit;
 use foldhash::fast::RandomState;
+use hashbrown::{HashTable, hash_table::Entry};
 use std::collections::HashMap;
 use std::hash::{BuildHasher, Hasher};
 
@@ -47,13 +48,14 @@ fn decode_edge(edge: u64) -> (u8, StateId) {
 }
 
 /// Separate the canonical graph from its temporary interning table. Each
-/// distinct transition sequence is stored once, and a 32-bit fingerprint
-/// filters probes before loading the state. Fingerprints are never trusted
-/// alone: equality compares the complete terminal value and outgoing edges.
+/// distinct transition sequence is stored once. SwissTable filters probes
+/// by compact fingerprint before fetching an ID and comparing its hash.
+/// Hash matches are never trusted alone: equality compares the complete
+/// terminal value and outgoing edges.
 /// Hash seeds and hashes are temporary and are not part of the index format.
 struct Registry {
     graph: Graph,
-    slots: Vec<u64>,
+    slots: HashTable<StateId>,
     hashes: Vec<u64>,
     hash: RandomState,
 }
@@ -62,44 +64,70 @@ impl Registry {
     fn new() -> Self {
         Self {
             graph: Graph::default(),
-            slots: vec![u64::MAX; 256],
+            slots: HashTable::with_capacity(192),
             hashes: Vec::new(),
             hash: RandomState::default(),
         }
     }
 
-    fn grow(&mut self) {
-        let mut next = vec![u64::MAX; self.slots.len() * 2];
-        let mask = next.len() - 1;
-        for (id, &hash) in self.hashes.iter().enumerate() {
-            let mut slot = hash as usize & mask;
-            while next[slot] != u64::MAX {
-                slot = (slot + 1) & mask;
-            }
-            next[slot] = (hash & 0xffff_ffff_0000_0000) | id as u64;
+    /// Estimate a useful capacity only after observing substantial input.
+    /// Small, highly shared graphs never pay for a large reservation.
+    fn reserve_estimate(&mut self, processed: usize, total: usize) {
+        let current = self.graph.states.len();
+        if current < 4096 || processed >= total {
+            return;
         }
-        self.slots = next;
+        let estimate = ((current as u64).saturating_mul(total as u64) / processed as u64)
+            .min(1 << 20) as usize;
+        self.slots.reserve(estimate.saturating_sub(current), |&id| {
+            self.hashes[id as usize]
+        });
+        self.graph.states.reserve(estimate.saturating_sub(current));
+        self.hashes.reserve(estimate.saturating_sub(current));
+        let edges = self.graph.edges.len();
+        let edge_estimate =
+            ((edges as u64).saturating_mul(total as u64) / processed as u64).min(1 << 20) as usize;
+        self.graph
+            .edges
+            .reserve(edge_estimate.saturating_sub(edges));
     }
 
     fn intern(&mut self, terminal: u32, edges: &[u64]) -> Result<StateId> {
-        let mut h = self.hash.build_hasher();
-        h.write_u32(terminal);
-        for &edge in edges {
-            h.write_u64(edge);
-        }
-        self.intern_hashed(terminal, edges, h.finish())
+        // Most states are either terminal-only or one nonterminal edge.
+        // Encode those keys in a single hash word, with distinct domains.
+        let hash = match edges {
+            [] => self.hash.hash_one(terminal as u64),
+            [edge] if terminal == NO_VALUE => self.hash.hash_one(edge | (1u64 << 63)),
+            _ => {
+                let mut h = self.hash.build_hasher();
+                h.write_u32(terminal);
+                for &edge in edges {
+                    h.write_u64(edge);
+                }
+                h.finish()
+            }
+        };
+        self.intern_hashed(terminal, edges, hash)
     }
 
     #[inline]
     fn intern_hashed(&mut self, terminal: u32, edges: &[u64], hash: u64) -> Result<StateId> {
-        if self.graph.states.len() * 4 >= self.slots.len() * 3 {
-            self.grow();
-        }
-        let mask = self.slots.len() - 1;
-        let mut slot = hash as usize & mask;
-        loop {
-            let entry = self.slots[slot];
-            if entry == u64::MAX {
+        let graph = &self.graph;
+        let hashes = &self.hashes;
+        match self.slots.entry(
+            hash,
+            |&id| {
+                let id = id as usize;
+                if hashes[id] != hash {
+                    return false;
+                }
+                let state = graph.states[id];
+                state.terminal == terminal && graph.edges(state) == edges
+            },
+            |&id| hashes[id as usize],
+        ) {
+            Entry::Occupied(e) => Ok(*e.get()),
+            Entry::Vacant(e) => {
                 let id = self.graph.states.len();
                 let start = self.graph.edges.len();
                 if id >= MAX_NUM_UNITS as usize || start + edges.len() > MAX_NUM_UNITS as usize {
@@ -112,17 +140,9 @@ impl Registry {
                     len: edges.len() as u16,
                 });
                 self.graph.edges.extend_from_slice(edges);
-                self.slots[slot] = (hash & 0xffff_ffff_0000_0000) | id as u64;
-                return Ok(id as StateId);
+                e.insert(id as StateId);
+                Ok(id as StateId)
             }
-            if entry >> 32 == hash >> 32 {
-                let id = entry as StateId;
-                let state = self.graph.states[id as usize];
-                if state.terminal == terminal && self.graph.edges(state) == edges {
-                    return Ok(id);
-                }
-            }
-            slot = (slot + 1) & mask;
         }
     }
 }
@@ -199,6 +219,9 @@ fn minimize<T: AsRef<[u8]>>(keys: &[(T, u32)]) -> Result<(Graph, StateId)> {
             active_edges.push(encode_edge(key[split], child));
         }
         close_to(&mut registry, &mut stack, &mut active_edges, next_common)?;
+        if i == 4095 {
+            registry.reserve_estimate(i + 1, keys.len());
+        }
     }
     let root = registry.intern(NO_VALUE, &active_edges)?;
     Ok((registry.graph, root))
@@ -534,6 +557,19 @@ mod tests {
             assert_eq!(da.exact_match_search(k), Some(*v));
         }
     }
+    #[test]
+    fn adaptive_reservation_preserves_weighted_states_and_determinism() {
+        let keys: Vec<_> = (0..8192u32)
+            .map(|i| (format!("{:04x}/suffix/{:03x}", i / 32, i % 32), i))
+            .collect();
+        let data = DoubleArrayBuilder::build_dawg(&keys).unwrap();
+        assert_eq!(data, DoubleArrayBuilder::build_dawg(&keys).unwrap());
+        let trie = DoubleArray::new(data).unwrap();
+        for (key, value) in &keys {
+            assert_eq!(trie.exact_match_search(key), Some(*value));
+        }
+    }
+
     #[test]
     fn offset_constraints_and_long_key() {
         assert!(relative_offset_fits(0x2_00_00, 0x123));

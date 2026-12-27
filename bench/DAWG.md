@@ -155,3 +155,55 @@ Outputs are byte-identical to the previous builder on all four workloads
 and on the 1.2 million key stress fixture. Both readers verify all keys in
 both directions. Weighted Wanxiang construction remains about 8.5% slower
 than Darts-clone in this run; constant Wanxiang has reached parity.
+
+## Weighted construction hotspot
+
+The previous C++ builder used small-string optimization while Rust allocated
+individual key vectors. The new packed-build harness uses a contiguous
+NUL-terminated key buffer in both programs, constructed outside the timed
+region. Darts-clone still receives its native pointer, length, and value
+arrays; Yada receives borrowed slice/value pairs. Every build is verified
+against all input keys. Commands:
+
+```sh
+cargo build --release -p yada-bench --example packed_build
+clang++ -std=c++17 -O3 -I path/to/darts/include bench/tools/packed_build.cc -o target/dawg-bench/packed_build_cpp
+target/release/examples/packed_build target/dawg-bench/wanxiang-weighted.bin 5
+target/dawg-bench/packed_build_cpp target/dawg-bench/wanxiang-weighted.bin 5
+```
+
+Stage instrumentation on temporary copies of the builders identified
+state interning as the primary remaining optimization opportunity. On weighted
+Wanxiang (323,421 canonical states), changing intermediate reservation and
+hash-table probes reduced observed minimization times from roughly 35--45 ms
+in the prior/adaptive implementations to about 24 ms. Packing remained around
+22--24 ms and serialization below 1 ms. Some profiled runs had substantial
+scheduling noise; the uninstrumented randomized comparison below is the
+authoritative end-to-end measurement.
+
+The optimized registry uses the safe HashTable API from hashbrown 0.17.2
+(SwissTable control-byte filtering), compact state IDs, separately stored
+full hashes, and exact state comparison. Terminal-only and nonterminal
+unary keys have single-word hash encodings. After observing 4,096 keys,
+the actual state/edge growth rate informs a bounded capacity estimate
+(capped at 1,048,576 entries); small graphs below the threshold do not
+pay for speculative allocation. Hash seeds do not affect index contents.
+
+Five randomized interleaved processes per case/implementation, each containing
+five independently verified builds. Median-of-medians in milliseconds:
+
+| Dataset | Prior Yada (50df084) | Optimized Yada | Darts-clone | Optimized bytes |
+|---|---:|---:|---:|---:|
+| Synthetic constant | 9.957 | 10.876 | 18.948 | 1024 |
+| Synthetic weighted | 90.651 | 82.231 | 103.248 | 2237440 |
+| Wanxiang constant | 42.368 | 39.938 | 42.235 | 1047552 |
+| Wanxiang weighted | 61.202 | 49.668 | 58.239 | 1693696 |
+
+The optimized weighted Wanxiang builder is 18.8% faster than the previous
+Yada baseline and 14.7% faster than Darts-clone. All four workloads are
+faster than Darts-clone; the pathological constant synthetic case becomes
+0.9 ms slower than the previous Yada implementation. A special tiny-table
+fast path and output-buffer reservation were tested but not retained because
+they did not consistently improve the realistic workloads. All four images
+and the 1.2-million-key stress image are byte-identical to the prior builder;
+full cross-reader verification passed.

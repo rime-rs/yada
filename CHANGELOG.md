@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Native, zero-copy context-aware prefix and exact lookup on Darts-compatible arrays.
 - Optional `DoubleArrayBuilder::build_dawg` for equivalent suffix-state sharing in the existing Darts-compatible format.
-- Compact state and transition arenas, fingerprint-filtered interning, bitmap-based offset allocation and direct suffix finalization for faster DAWG construction.
+- Compact state and transition arenas, bitmap-based offset allocation and direct suffix finalization for faster DAWG construction.
+- SwissTable-based safe state interning and adaptive capacity estimation reduce weighted-model construction time.
 - Regression tests for context-only matches and malformed node transitions.
 
 ### Changed

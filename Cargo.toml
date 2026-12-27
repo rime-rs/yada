@@ -21,3 +21,4 @@ members = ["bench"]
 
 [dependencies]
 foldhash = "0.2.0"
+hashbrown = { version = "0.17.2", default-features = false, features = ["inline-more"] }
