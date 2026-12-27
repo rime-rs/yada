@@ -1,8 +1,8 @@
 use criterion::measurement::WallTime;
 use criterion::{BenchmarkGroup, Criterion, SamplingMode, criterion_group, criterion_main};
 use fnv::FnvHashMap;
+use rand::rng;
 use rand::seq::SliceRandom;
-use rand::thread_rng;
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::{BufRead, BufReader};
@@ -91,7 +91,7 @@ fn bench_search_random_ipadic(c: &mut Criterion) {
     let keyset_sorted = load_ipadic();
 
     // randomized keyset
-    let mut rng = thread_rng();
+    let mut rng = rng();
     let mut keyset_randomized = keyset_sorted.clone();
     keyset_randomized.as_mut_slice().shuffle(&mut rng);
 
@@ -104,7 +104,7 @@ fn bench_search_random_unidic(c: &mut Criterion) {
     let keyset_sorted = load_unidic();
 
     // randomized keyset
-    let mut rng = thread_rng();
+    let mut rng = rng();
     let mut keyset_randomized = keyset_sorted.clone();
     keyset_randomized.as_mut_slice().shuffle(&mut rng);
 
@@ -117,7 +117,7 @@ fn bench_search_random_kodic(c: &mut Criterion) {
     let keyset_sorted = load_kodic();
 
     // randomized keyset
-    let mut rng = thread_rng();
+    let mut rng = rng();
     let mut keyset_randomized = keyset_sorted.clone();
     keyset_randomized.as_mut_slice().shuffle(&mut rng);
 

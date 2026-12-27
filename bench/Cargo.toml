@@ -7,14 +7,11 @@ edition = "2024"
 rust-version = "1.85.0"
 publish = false
 
-[dependencies]
-itertools = "0.9.0"
-
 [dev-dependencies]
-criterion = "0.3.3"
+criterion = "0.7.0"
 fnv = "1.0.7"
-fst = "0.4.4"
-rand = "0.7.3"
+fst = "0.4.7"
+rand = "0.10.5"
 yada = { package = "yada-evo", version = "0.8.0", path = ".." }
 
 [[bench]]

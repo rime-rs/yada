@@ -1,4 +1,3 @@
-use itertools::Itertools;
 use std::io;
 use std::io::{BufRead, Error};
 
@@ -25,22 +24,13 @@ fn main() -> Result<(), Error> {
         lexicon.push(line.split(',').next().unwrap().to_string());
     }
 
-    // unique keys
-    let mut keyset = lexicon
-        .iter()
-        // .map(|s| s.as_bytes())
-        .unique()
-        .collect::<Vec<_>>();
+    // Sort by byte order and deduplicate in place.
+    lexicon.sort_unstable();
+    lexicon.dedup();
 
-    // sort by byte-order
-    keyset.sort();
-
-    // number word IDs
-    let keyset = keyset.into_iter().zip(1..).collect::<Vec<_>>();
-
-    // output tsv to stdout
-    for (key, value) in keyset {
-        println!("{}\t{}", key, value);
+    // Number word IDs and output TSV.
+    for (i, key) in lexicon.iter().enumerate() {
+        println!("{}\t{}", key, i + 1);
     }
 
     Ok(())
