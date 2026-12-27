@@ -1,17 +1,20 @@
 [package]
-name = "yada"
-version = "0.7.0"
+name = "yada-evo"
+version = "0.8.0"
 authors = ["Takuya Asano <takuya.a@gmail.com>"]
-description = "Yada is a yet another double-array trie library aiming for fast search and compact data representation."
-documentation = "https://github.com/takuyaa/yada"
-homepage = "https://github.com/takuyaa/yada"
-repository = "https://github.com/takuyaa/yada"
+description = "Compact double-array tries with context-aware, zero-copy native lookup."
+documentation = "https://docs.rs/yada-evo"
+homepage = "https://github.com/rime-rs/yada"
+repository = "https://github.com/rime-rs/yada"
 readme = "README.md"
 keywords = ["double-array", "trie", "search"]
 categories = ["algorithms", "compression", "data-structures", "text-processing"]
 license = "MIT OR Apache-2.0"
 edition = "2018"
-rust-version = "1.58.0"
+rust-version = "1.65.0"
+
+[lib]
+name = "yada"
 
 [workspace]
 members = ["bench"]

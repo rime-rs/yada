@@ -14,7 +14,7 @@ criterion = "0.3.3"
 fnv = "1.0.7"
 fst = "0.4.4"
 rand = "0.7.3"
-yada = { version = "*", path = ".." }
+yada = { package = "yada-evo", version = "0.8.0", path = ".." }
 
 [[bench]]
 name = "bench"

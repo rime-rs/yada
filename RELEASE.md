@@ -1,12 +1,20 @@
-# Releasing yada
+# Releasing yada-evo
 
 This document is for maintainers cutting a new release.
 
 ## Prerequisites (one-time)
 
 - crates.io Trusted Publishing configured for this repo:
-  Owner `takuyaa` / Repo `yada` / Workflow `release.yml` / Environment `release`
+  Owner `rime-rs` / Repo `yada` / Workflow `release.yml` / Environment `release`
   (Crate Settings → Trusted Publishing on crates.io)
+
+## First publish
+
+The first release of a new crates.io package requires an API token. Run
+`cargo publish -p yada-evo` locally after verifying the signed release commit.
+Then configure Trusted Publishing for future releases. When the exact version
+is already on crates.io, the tag workflow skips publishing and creates the
+GitHub Release.
 
 ## Release procedure
 
@@ -33,10 +41,10 @@ This document is for maintainers cutting a new release.
 7. The `Release` workflow will:
    - Verify the tag matches `Cargo.toml`
    - Extract the matching `CHANGELOG.md` section as release notes
-   - Run tests, then `cargo publish` via Trusted Publishing
+   - Run tests, then publish `yada-evo` via Trusted Publishing if the version is not already published
    - Create the GitHub Release
 8. Verify the published version appears on
-   <https://crates.io/crates/yada> and the GitHub Release page.
+   <https://crates.io/crates/yada-evo> and the GitHub Release page.
 
 ## Recovering from a failed release
 
@@ -50,4 +58,4 @@ This document is for maintainers cutting a new release.
 - **`CHANGELOG.md` section missing for the tag**: the workflow aborts before
   publishing. Add the section, recreate the tag.
 - **Already published to crates.io**: crates.io versions are immutable.
-  Yank the bad version (`cargo yank --version X.Y.Z`) and release `X.Y.Z+1`.
+  Yank the bad version (`cargo yank --vers X.Y.Z yada-evo`) and release `X.Y.Z+1`.

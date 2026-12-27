@@ -6,6 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-27
+
+### Added
+- Native, zero-copy context-aware prefix and exact lookup on Darts-compatible arrays.
+- Regression tests for context-only matches and malformed node transitions.
+
+### Changed
+- Publish this independent fork under the package name `yada-evo`, retaining the `yada` library name.
+- Bounds-check generic trie accesses and validate terminal nodes during lookup.
+- Update minimum Rust version to 1.65 for the new native lookup API.
+
 ## [0.7.0] - 2026-06-06
 ### Added
 - Validation in `DoubleArray::new` to prevent undefined behavior when constructing from malformed byte slices ([#24](https://github.com/takuyaa/yada/issues/24)), by [@vabr-g](https://github.com/vabr-g) and [@kampersanda](https://github.com/kampersanda).
@@ -84,7 +95,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial release.
 
-[Unreleased]: https://github.com/takuyaa/yada/compare/0.7.0...HEAD
+[Unreleased]: https://github.com/rime-rs/yada/compare/0.8.0...HEAD
+[0.8.0]: https://github.com/rime-rs/yada/compare/0.7.0...0.8.0
 [0.7.0]: https://github.com/takuyaa/yada/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/takuyaa/yada/compare/0.5.1...0.6.0
 [0.5.1]: https://github.com/takuyaa/yada/compare/0.5.0...0.5.1

@@ -49,12 +49,24 @@ jobs:
           echo "---- release notes ----"
           cat "${RUNNER_TEMP}/release_notes.md"
 
-      - run: cargo test -p yada
+      - run: cargo test -p yada-evo
+
+      - name: Check published crate version
+        id: crate
+        run: |
+          status=$(curl -sS -A 'rime-rs/yada release workflow' -o /dev/null -w '%{http_code}' "https://crates.io/api/v1/crates/yada-evo/${GITHUB_REF_NAME}")
+          case "$status" in
+            200) echo "published=true" >> "$GITHUB_OUTPUT" ;;
+            404) echo "published=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unexpected crates.io response: $status" >&2; exit 1 ;;
+          esac
 
       - uses: rust-lang/crates-io-auth-action@v1
+        if: steps.crate.outputs.published == 'false'
         id: auth
 
-      - run: cargo publish -p yada
+      - run: cargo publish -p yada-evo
+        if: steps.crate.outputs.published == 'false'
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 

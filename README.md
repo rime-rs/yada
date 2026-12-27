@@ -1,10 +1,19 @@
-# Yada: Yet Another Double-Array
+# Yada Evo: Yet Another Double-Array
 
-[![crate-name at crates.io](https://img.shields.io/crates/v/yada.svg)](https://crates.io/crates/yada)
-[![crate-name at docs.rs](https://docs.rs/yada/badge.svg)](https://docs.rs/yada)
+[![crate-name at crates.io](https://img.shields.io/crates/v/yada-evo.svg)](https://crates.io/crates/yada-evo)
+[![crate-name at docs.rs](https://docs.rs/yada-evo/badge.svg)](https://docs.rs/yada-evo)
 
-Yada is a yet another double-array trie library aiming for fast search and
-compact data representation.
+Yada Evo is an independently maintained fork of [Yada](https://github.com/takuyaa/yada),
+a compact double-array trie library. It extends the original implementation
+with context-aware native lookup for input method language models.
+
+The context/continuation traversal, single-pass node access, and lazy bounds
+checking optimizations are adapted from
+[amzxyz/librime-evo-octagram](https://github.com/amzxyz/librime-evo-octagram).
+Credit goes to the original Yada authors and the EVO Octagram contributors.
+
+The crate is maintained independently by rime-rs and is not affiliated with
+the upstream Yada or official Rime projects.
 
 ## Features
 
@@ -15,13 +24,26 @@ compact data representation.
   - The method returns an `Iterator` that is an effective way to find multiple
     values without heap allocation.
 - Exact match search
-  - The method finds a value associated with an exact match key as a `Option`.
+  - The method finds a value associated with an exact match key as an `Option`.
+- Context-aware lookup on borrowed native-endian Darts-compatible units
+  - `NativeDoubleArray` visits matching continuations after a context without
+    concatenating keys or visiting context terminal values.
+  - Check only accessed nodes instead of scanning the entire mapped model.
+  - Exact continuation lookup shares the same zero-copy view.
 
 ## Requirements
 
-- Rust version >= 1.58.0
+- Rust version >= 1.65.0
 
 ## Usage
+
+The package is published as `yada-evo`. The library crate name remains `yada`
+so existing Rust imports need not change. Use the following dependency alias:
+
+```toml
+[dependencies]
+yada = { package = "yada-evo", version = "0.8.0" }
+```
 
 See also [example code](examples/build_and_search.rs) for more details.
 
@@ -50,7 +72,7 @@ let da_bytes = DoubleArrayBuilder::build(keyset)?;
 use yada::DoubleArray;
 
 // create a double-array trie instance
-let da = DoubleArray::new(da_bytes.unwrap());
+let da = DoubleArray::new(da_bytes)?;
 
 // exact match search
 for (key, value) in keyset {
@@ -70,6 +92,31 @@ assert_eq!(
     vec![] // don't match
 );
 ```
+
+### Native context-aware lookup
+
+Use `yada::native::NativeDoubleArray` when a native-endian, aligned
+`&[u32]` view of a Darts-compatible index already exists. For example,
+application code can borrow the array portion of an appropriately mapped model
+file. The view does not copy or pre-scan the index.
+
+```rust
+use yada::native::NativeDoubleArray;
+
+fn lookup(units: &[u32]) {
+    let trie = NativeDoubleArray::new(units);
+    let _ = trie.visit_prefixes_after(b"a", b"bc", 8, |len, value| {
+        // len is relative to the continuation, not the context.
+        println!("{len}: {value}");
+    });
+    let _ = trie.exact_match_after(b"a", b"bc");
+}
+```
+
+The native lookup API checks accessed node bounds and leaf types. It does not
+implement the EVO Octagram model container, section selection or scoring policy.
+The original Yada builder is retained; it does not provide the Darts-clone
+DAWG suffix-sharing optimization used by the EVO Octagram model builder.
 
 ## Limitations
 
